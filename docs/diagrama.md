@@ -2,66 +2,84 @@
 classDiagram
     class Exercicio {
         <<abstract>>
-        +String nome
-        +String grupo_muscular
-        +calcular_calorias(peso)*
-        +descrever()*
-        +__str__()
+        +int total_exercicios$
+        -str __codigo
+        -str __nome
+        -str __grupo_muscular
+        +str codigo
+        +str nome
+        +str grupo_muscular
+        +texto_valido(texto)$ bool
+        -__gerar_codigo() str
+        +calcular_calorias(peso)* float
+        +descrever()* str
+        +__str__() str
     }
 
     class Cronometravel {
         <<interface>>
-        +iniciar()
-        +parar()
-        +tempo_decorrido()
+        +iniciar() str
+        +parar() str
+        +tempo_decorrido() str
     }
 
     class Progressivo {
         <<interface>>
-        +evoluir()
+        +evoluir() str
     }
 
     class Aerobico {
+        #int _duracao
         +int duracao
-        +calcular_calorias(peso)
-        +descrever()
-        +iniciar()
-        +parar()
-        +tempo_decorrido()
-        +evoluir()
-        +__str__()
+        +calcular_calorias(peso) float
+        +descrever() str
+        +iniciar() str
+        +parar() str
+        +tempo_decorrido() str
+        +evoluir() str
+        +__str__() str
     }
 
     class Corrida {
+        -float __distancia
         +float distancia
-        +calcular_calorias(peso)
-        +descrever()
-        +evoluir()
-        +__str__()
+        +float ritmo_medio
+        +de_texto(texto)$ Corrida
+        +calcular_calorias(peso) float
+        +descrever() str
+        +evoluir() str
+        +__str__() str
     }
 
     class Natacao {
+        -int __piscinas
         +int piscinas
-        +calcular_calorias(peso)
-        +descrever()
-        +evoluir()
+        +calcular_calorias(peso) float
+        +descrever() str
+        +evoluir() str
     }
 
     class Musculacao {
+        +float CARGA_MAXIMA_SEGURANCA$
+        -int __series
+        -int __repeticoes
+        -float __carga
         +int series
         +int repeticoes
         +float carga
-        +calcular_calorias(peso)
-        +descrever()
-        +evoluir()
-        +__str__()
+        +float volume_total
+        +calcular_calorias(peso) float
+        +descrever() str
+        +evoluir() str
+        +__str__() str
     }
 
     class Alongamento {
+        -int __duracao_segundos
         +int duracao_segundos
-        +calcular_calorias(peso)
-        +descrever()
-        +__str__()
+        +calcular_calorias(peso) float
+        +descrever() str
+        +__str__() str
     }
 
     Exercicio <|-- Aerobico
