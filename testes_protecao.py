@@ -5,7 +5,7 @@ corrida = Corrida("Corrida Leve", "Pernas", 30, 5.0)
 
 # Descomente UMA linha por vez para capturar o Traceback no terminal:
 
-# Tentativa 1: Atribuir valor inválido a uma propriedade com validação (ValueError)
+# Tentativa 1: Atribuir valor inválido a uma propriedade com validação (CargaInvalidaError)
 #supino.carga = -15.0
 
 # Tentativa 2: Tentar escrever em propriedade somente leitura (AttributeError)

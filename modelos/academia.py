@@ -1,4 +1,10 @@
 from abc import ABC, abstractmethod
+from erros import (
+    CargaInvalidaError,
+    CronometroError,
+    PesoInvalidoError,
+    TextoTreinoInvalidoError,
+)
 from modelos.interfaces import Cronometravel, Progressivo
 
 
@@ -46,6 +52,10 @@ class Exercicio(ABC):
     def calcular_calorias(self, peso):
         pass
 
+    def _validar_peso(self, peso):
+        if peso <= 0:
+            raise PesoInvalidoError(peso)
+
     @abstractmethod
     def descrever(self):
         pass
@@ -58,6 +68,11 @@ class Aerobico(Exercicio, Cronometravel, Progressivo):
     def __init__(self, nome, grupo_muscular, duracao):
         super().__init__(nome, grupo_muscular)
         self.duracao = duracao  # Passa pelo setter
+        self.__em_andamento = False
+
+    @property
+    def em_andamento(self):
+        return self.__em_andamento
 
     @property
     def duracao(self):
@@ -70,6 +85,7 @@ class Aerobico(Exercicio, Cronometravel, Progressivo):
         self._duracao = nova_duracao
 
     def calcular_calorias(self, peso):
+        self._validar_peso(peso)
         return (peso * 0.5) + (self._duracao * peso * 0.08)
 
     def descrever(self):
@@ -79,9 +95,15 @@ class Aerobico(Exercicio, Cronometravel, Progressivo):
         )
 
     def iniciar(self):
+        if self.__em_andamento:
+            raise CronometroError(self.nome, "em andamento")
+        self.__em_andamento = True
         return f"Cronômetro iniciado para {self.nome}."
 
     def parar(self):
+        if not self.__em_andamento:
+            raise CronometroError(self.nome, "parado")
+        self.__em_andamento = False
         return f"Cronômetro pausado em {self.nome}."
 
     def tempo_decorrido(self):
@@ -102,8 +124,20 @@ class Corrida(Aerobico):
 
     @classmethod
     def de_texto(cls, texto):
-        nome, grupo, duracao, distancia = texto.split(";")
-        return cls(nome.strip(), grupo.strip(), int(duracao), float(distancia))
+        if not isinstance(texto, str):
+            raise TextoTreinoInvalidoError(texto)
+        partes = texto.split(";")
+        if len(partes) != 4:
+            raise TextoTreinoInvalidoError(texto)
+        nome, grupo, duracao, distancia = partes
+        try:
+            duracao_int = int(duracao)
+            distancia_float = float(distancia)
+            if duracao_int <= 0 or distancia_float <= 0:
+                raise ValueError("Duração e distância devem ser positivas.")
+            return cls(nome.strip(), grupo.strip(), duracao_int, distancia_float)
+        except ValueError:
+            raise TextoTreinoInvalidoError(texto)
 
     @property
     def distancia(self):
@@ -199,9 +233,7 @@ class Musculacao(Exercicio, Progressivo):
     @carga.setter
     def carga(self, nova_carga):
         if not 0 <= nova_carga <= Musculacao.CARGA_MAXIMA_SEGURANCA:
-            raise ValueError(
-                f"Carga inválida. Deve estar entre 0 e {Musculacao.CARGA_MAXIMA_SEGURANCA} kg."
-            )
+            raise CargaInvalidaError(nova_carga, Musculacao.CARGA_MAXIMA_SEGURANCA)
         self.__carga = nova_carga
 
     @property
@@ -210,6 +242,7 @@ class Musculacao(Exercicio, Progressivo):
         return self.__series * self.__repeticoes * self.__carga
 
     def calcular_calorias(self, peso):
+        self._validar_peso(peso)
         gasto_volume = self.volume_total * 0.1
         return (peso * 0.5) + gasto_volume
 
@@ -221,7 +254,10 @@ class Musculacao(Exercicio, Progressivo):
         )
 
     def evoluir(self):
-        self.carga += 2.0
+        nova_carga = self.carga + 2.0
+        if nova_carga > Musculacao.CARGA_MAXIMA_SEGURANCA:
+            raise CargaInvalidaError(nova_carga, Musculacao.CARGA_MAXIMA_SEGURANCA)
+        self.carga = nova_carga
         return f"Evolução em {self.nome}: carga aumentada para {self.carga:.1f} kg."
 
     def __str__(self):
@@ -244,6 +280,7 @@ class Alongamento(Exercicio):
         self.__duracao_segundos = nova_duracao
 
     def calcular_calorias(self, peso):
+        self._validar_peso(peso)
         return (peso * 0.5) + (self.__duracao_segundos * 0.05)
 
     def descrever(self):
