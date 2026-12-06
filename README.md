@@ -110,3 +110,76 @@ python testes_protecao.py
 | Douglas Karan | Refatoração de `Exercicio` e `Aerobico`, implementação de `total_exercicios`, `__gerar_codigo()`, `texto_valido()`, `main.py` e `testes_protecao.py`. |
 | Carlos Jefferson | Refatoração de `Corrida` e `Natacao`, implementação da fábrica `Corrida.de_texto()`, propriedade calculada `ritmo_medio` e diagrama UML. |
 | Fernando Carvalho | Refatoração de `Musculacao` e `Alongamento`, implementação de `CARGA_MAXIMA_SEGURANCA`, propriedade calculada `volume_total` e documentação no `README.md`. |
+
+---
+
+# Parte 4: Tratamento de Exceções
+
+## Equipe
+
+- Tema: Sistema de Gestão de Treinos (Academia)
+- Integrantes: Douglas Karan, Carlos Jefferson, Fernando Carvalho
+
+## 1. Hierarquia de exceções
+
+| Exceção | Herda de | Dados que carrega | Regra de domínio que representa |
+|---|---|---|---|
+| `AcademiaError` | `Exception` | nenhum | Erro base de todas as regras de domínio do sistema de academia. |
+| `CargaInvalidaError` | `AcademiaError` | `valor`, `maximo` | Impede definir ou evoluir a carga da musculação fora do intervalo seguro (`0.0 kg` a `300.0 kg`). |
+| `PesoInvalidoError` | `AcademiaError` | `peso` | Impede calcular o gasto calórico com peso do aluno menor ou igual a zero. |
+| `CronometroError` | `AcademiaError` | `exercicio`, `estado` | Impede iniciar um cronômetro que já está em andamento ou parar um cronômetro que já está parado. |
+| `TextoTreinoInvalidoError` | `AcademiaError` | `texto` | Traduz erros de formato, conversão ou valores inválidos ao cadastrar uma corrida via `Corrida.de_texto()`. |
+
+## 2. Onde as exceções são levantadas (`raise`)
+
+| Classe | Método | Exceção levantada | Quando |
+|---|---|---|---|
+| `Exercicio` | `_validar_peso(peso)` (chamado em `calcular_calorias()`) | `PesoInvalidoError` | Quando o peso informado do aluno é `<= 0`. |
+| `Aerobico` | `iniciar()` | `CronometroError` | Quando se tenta iniciar o cronômetro de um exercício que já está em andamento. |
+| `Aerobico` | `parar()` | `CronometroError` | Quando se tenta parar o cronômetro de um exercício que já está parado. |
+| `Corrida` | `de_texto(texto)` | `TextoTreinoInvalidoError` | Quando a string não tem 4 campos separados por `;` ou possui valores inválidos para conversão/validação. |
+| `Musculacao` | `evoluir()` | `CargaInvalidaError` | Quando a progressão de `+2.0 kg` ultrapassa `Musculacao.CARGA_MAXIMA_SEGURANCA` (`300.0 kg`). |
+| `Musculacao` | `carga` (setter) | `CargaInvalidaError` | Quando a carga atribuída é menor que `0` ou maior que `Musculacao.CARGA_MAXIMA_SEGURANCA` (`300.0 kg`). |
+
+## 3. Onde as exceções são tratadas (`try/except`)
+
+| Arquivo | Trecho (operação) | Exceções capturadas | O que o programa faz | Usa `else` ou `finally`? |
+|---|---|---|---|---|
+| `main.py` | `ler_inteiro()` e `ler_float()` (leitura segura do menu) | `ValueError` | Avisa que a entrada é inválida e repete a pergunta em laço até receber um número válido. | `else`: retorna o valor convertido com sucesso. |
+| `main.py` | `calcular_calorias_ficha()` | `AcademiaError` (exceção base) | Captura `PesoInvalidoError` pela base, exibe o nome da classe do erro e a mensagem ao usuário. | `else`: exibe o total geral de calorias; `finally`: informa o fim da consulta. |
+| `main.py` | `cadastrar_corrida_texto()` | `TextoTreinoInvalidoError`, `AcademiaError` | Informa que o cadastro foi recusado, exibe o texto recebido (`erro.texto`) e volta ao menu. | `else`: adiciona a corrida na ficha e exibe sua descrição; `finally`: mostra o total de exercícios. |
+| `main.py` | `alterar_carga_musculacao()` | `CargaInvalidaError`, `AcademiaError` | Mostra a mensagem de carga recusada com os valores `erro.valor` e `erro.maximo` e mantém a carga anterior. | `else`: confirma a atualização e o novo volume total; `finally`: exibe o estado atual do exercício. |
+| `main.py` | `evoluir_exercicio()` | `CargaInvalidaError`, `AcademiaError` | Bloqueia a progressão acima de `300.0 kg`, exibe a carga resultante (`erro.valor`) e o limite (`erro.maximo`). | `else`: mostra a mensagem de evolução; `finally`: exibe o estado atual do exercício. |
+| `main.py` | `controlar_cronometro()` | `CronometroError`, `AcademiaError` | Exibe o aviso de operação inválida com `erro.exercicio` e `erro.estado` sem interromper o programa. | `else`: exibe a ação realizada no cronômetro; `finally`: mostra a situação atual (`em andamento` ou `parado`). |
+| `main.py` | `main()` (laço do menu) | `AcademiaError`, `ValueError`, `(KeyboardInterrupt, EOFError)` | Garante que qualquer erro de domínio ou validação cancele apenas a operação atual e retorne ao menu; encerra com limpeza ao receber interrupção. | não |
+
+## 4. Testes de erro
+
+| Situação testada | Resultado esperado | Mensagem exibida no terminal |
+|---|---|---|
+| Digitar texto (`abc`) onde se espera número no menu | `ValueError` tratado em `ler_inteiro()` e nova solicitação | `Entrada inválida: digite um número inteiro válido. (Detalhe: invalid literal for int() with base 10: 'abc')` |
+| Dois erros seguidos no menu: cadastrar corrida com texto mal formado (`CorridaInvalida;abc`) e logo após alterar carga do Supino Reto para `350` | `TextoTreinoInvalidoError` e `CargaInvalidaError` tratados em sequência; programa continua no menu | `[Cadastro recusado] Texto de cadastro inválido: 'CorridaInvalida;abc'. Use o formato 'nome;grupo_muscular;duracao;distancia'.` seguido de `[Carga recusada] Carga de 350.0 kg fora do limite permitido (0.0 kg a 300.0 kg). Solicitado: 350.0 kg \| Limite máximo: 300.0 kg` |
+| Calcular gasto calórico com peso inválido (`-70`) disparando o `except` da exceção base (`AcademiaError`) | `PesoInvalidoError` capturada por `except AcademiaError as erro` e execução do `finally` | `[Erro da Academia - PesoInvalidoError] Peso inválido (-70.0 kg). O peso do aluno deve ser maior que zero.` / `Consulta de gasto calórico finalizada.` |
+| Tentar parar o cronômetro de `Corrida na Esteira` antes de iniciar | `CronometroError` tratado com dados (`exercicio` e `estado`) e execução do `finally` | `[Cronômetro] Operação inválida no cronômetro de 'Corrida na Esteira': o cronômetro já está parado.` / `Situação do cronômetro de Corrida na Esteira: parado.` |
+| Evoluir `Supino Reto` já com `300.0 kg` (violando `CARGA_MAXIMA_SEGURANCA` no método `evoluir()`) | `CargaInvalidaError` tratada com carga resultante e limite máximo | `[Progressão bloqueada] Carga de 302.0 kg fora do limite permitido (0.0 kg a 300.0 kg). Carga resultante (302.0 kg) ultrapassa o máximo de 300.0 kg.` |
+| Cadastrar corrida válida por texto (`Tiro 100m;Pernas;15;2.5`) passando pelo `else` e `finally` | Fluxo normal adiciona a corrida na ficha (`else`) e atualiza o contador exibido (`finally`) | `Corrida cadastrada com sucesso! Exercício: Tiro 100m \| Grupo muscular: Pernas \| Duração: 15 min \| Distância: 2.5 km \| Pace: 6.00 min/km` / `Exercícios na ficha: 6 (Total cadastrados: 6)` |
+
+## 5. Diagrama de classes atualizado
+
+- [Diagrama de Classes - Parte 4 (Mermaid)](docs/diagrama.md)
+
+## 6. Como executar
+
+```bash
+python main.py
+```
+
+Ao executar, o programa inicializa a ficha padrão com 5 exercícios (cobrindo `Corrida`, `Corrida.de_texto`, `Natacao`, `Musculacao` e `Alongamento`) e exibe um menu interativo no terminal com leitura segura (`ler_inteiro` e `ler_float`). O usuário pode listar a ficha, calcular o gasto calórico, cadastrar corridas via texto, alterar cargas de musculação, evoluir exercícios progressivos, controlar o cronômetro de exercícios aeróbicos e executar a demonstração das Partes 1, 2 e 3 — tudo com tratamento completo de exceções para que nenhuma entrada inválida ou violação de regra derrube o programa.
+
+## 7. Divisão de tarefas na Parte 4
+
+| Integrante | O que fez nesta parte |
+|---|---|
+| Douglas Karan | Criação do módulo `erros.py` com a hierarquia de exceções (`AcademiaError` e filhas), implementação das funções de leitura segura (`ler_inteiro` e `ler_float`) e refatoração do menu interativo em `main.py`. |
+| Carlos Jefferson | Integração das exceções em `Exercicio`, `Aerobico` (`iniciar`/`parar` com `CronometroError`) e `Corrida.de_texto()` (`TextoTreinoInvalidoError`), além da atualização do diagrama UML em `docs/diagrama.md`. |
+| Fernando Carvalho | Integração de `CargaInvalidaError` em `Musculacao` (setter `carga` e método `evoluir()`), execução dos testes de erro no terminal e documentação da Parte 4 no `README.md`. |
