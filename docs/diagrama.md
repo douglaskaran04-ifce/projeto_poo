@@ -1,5 +1,33 @@
 ```mermaid
 classDiagram
+    class Exception
+
+    class AcademiaError {
+        <<exception>>
+    }
+
+    class CargaInvalidaError {
+        <<exception>>
+        +float valor
+        +float maximo
+    }
+
+    class PesoInvalidoError {
+        <<exception>>
+        +float peso
+    }
+
+    class CronometroError {
+        <<exception>>
+        +str exercicio
+        +str estado
+    }
+
+    class TextoTreinoInvalidoError {
+        <<exception>>
+        +str texto
+    }
+
     class Exercicio {
         <<abstract>>
         +int total_exercicios$
@@ -11,6 +39,7 @@ classDiagram
         +str grupo_muscular
         +texto_valido(texto)$ bool
         -__gerar_codigo() str
+        #_validar_peso(peso)
         +calcular_calorias(peso)* float
         +descrever()* str
         +__str__() str
@@ -30,7 +59,9 @@ classDiagram
 
     class Aerobico {
         #int _duracao
+        -bool __em_andamento
         +int duracao
+        +bool em_andamento
         +calcular_calorias(peso) float
         +descrever() str
         +iniciar() str
@@ -82,6 +113,12 @@ classDiagram
         +__str__() str
     }
 
+    Exception <|-- AcademiaError
+    AcademiaError <|-- CargaInvalidaError
+    AcademiaError <|-- PesoInvalidoError
+    AcademiaError <|-- CronometroError
+    AcademiaError <|-- TextoTreinoInvalidoError
+
     Exercicio <|-- Aerobico
     Exercicio <|-- Musculacao
     Exercicio <|-- Alongamento
@@ -91,4 +128,9 @@ classDiagram
     Cronometravel <|.. Aerobico
     Progressivo <|.. Aerobico
     Progressivo <|.. Musculacao
+
+    Exercicio ..> PesoInvalidoError : raises
+    Aerobico ..> CronometroError : raises
+    Corrida ..> TextoTreinoInvalidoError : raises
+    Musculacao ..> CargaInvalidaError : raises
 ```
