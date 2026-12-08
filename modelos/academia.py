@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from erros import (
+from excecoes.erros import (
     CargaInvalidaError,
     CronometroError,
     PesoInvalidoError,
@@ -11,15 +11,70 @@ from modelos.interfaces import Cronometravel, Progressivo
 class Exercicio(ABC):
     total_exercicios = 0  # Contador de classe
 
-    def __init__(self, nome, grupo_muscular):
+    def __init__(self, nome, grupo_muscular, codigo=None):
         self.nome = nome
         self.grupo_muscular = grupo_muscular
-        Exercicio.total_exercicios += 1
-        self.__codigo = self.__gerar_codigo()
+        if codigo is None:
+            Exercicio.total_exercicios += 1
+            self.__codigo = self.__gerar_codigo()
+        else:
+            if not Exercicio.texto_valido(codigo):
+                raise ValueError("O código do exercício não pode ser vazio.")
+            self.__codigo = codigo.strip()
+            self._sincronizar_contador(self.__codigo)
+
+    @classmethod
+    def _sincronizar_contador(cls, codigo):
+        if codigo.startswith("EX-"):
+            parte_num = codigo[3:]
+            if parte_num.isdigit():
+                numero = int(parte_num)
+                if numero > Exercicio.total_exercicios:
+                    Exercicio.total_exercicios = numero
 
     @staticmethod
     def texto_valido(texto):
         return isinstance(texto, str) and len(texto.strip()) > 0
+
+    @classmethod
+    def de_linha(cls, linha):
+        """Fábrica polimórfica que reconstrói um exercício a partir de uma linha de arquivo."""
+        if not isinstance(linha, str):
+            raise TextoTreinoInvalidoError(linha)
+        texto_limpo = linha.strip()
+        if not texto_limpo:
+            raise TextoTreinoInvalidoError(linha)
+
+        partes = [p.strip() for p in texto_limpo.split(";")]
+        tipo = partes[0].upper()
+
+        try:
+            if tipo == "CORRIDA" and len(partes) == 6:
+                _, codigo, nome, grupo, duracao, distancia = partes
+                return Corrida(nome, grupo, int(duracao), float(distancia), codigo=codigo)
+            if tipo == "NATACAO" and len(partes) == 6:
+                _, codigo, nome, grupo, duracao, piscinas = partes
+                return Natacao(nome, grupo, int(duracao), int(piscinas), codigo=codigo)
+            if tipo == "MUSCULACAO" and len(partes) == 7:
+                _, codigo, nome, grupo, series, repeticoes, carga = partes
+                return Musculacao(
+                    nome,
+                    grupo,
+                    int(series),
+                    int(repeticoes),
+                    float(carga),
+                    codigo=codigo,
+                )
+            if tipo == "ALONGAMENTO" and len(partes) == 5:
+                _, codigo, nome, grupo, duracao_segundos = partes
+                return Alongamento(nome, grupo, int(duracao_segundos), codigo=codigo)
+            if tipo == "AEROBICO" and len(partes) == 5:
+                _, codigo, nome, grupo, duracao = partes
+                return Aerobico(nome, grupo, int(duracao), codigo=codigo)
+        except (ValueError, CargaInvalidaError):
+            raise TextoTreinoInvalidoError(linha)
+
+        raise TextoTreinoInvalidoError(linha)
 
     def __gerar_codigo(self):
         return f"EX-{Exercicio.total_exercicios:03d}"
@@ -60,13 +115,17 @@ class Exercicio(ABC):
     def descrever(self):
         pass
 
+    @abstractmethod
+    def para_linha(self):
+        pass
+
     def __str__(self):
         return f"[{self.codigo}] {self.nome} ({self.grupo_muscular})"
 
 
 class Aerobico(Exercicio, Cronometravel, Progressivo):
-    def __init__(self, nome, grupo_muscular, duracao):
-        super().__init__(nome, grupo_muscular)
+    def __init__(self, nome, grupo_muscular, duracao, codigo=None):
+        super().__init__(nome, grupo_muscular, codigo=codigo)
         self.duracao = duracao  # Passa pelo setter
         self.__em_andamento = False
 
@@ -94,6 +153,9 @@ class Aerobico(Exercicio, Cronometravel, Progressivo):
             f" | Duração: {self.duracao} min"
         )
 
+    def para_linha(self):
+        return f"AEROBICO;{self.codigo};{self.nome};{self.grupo_muscular};{self.duracao}"
+
     def iniciar(self):
         if self.__em_andamento:
             raise CronometroError(self.nome, "em andamento")
@@ -118,8 +180,8 @@ class Aerobico(Exercicio, Cronometravel, Progressivo):
 
 
 class Corrida(Aerobico):
-    def __init__(self, nome, grupo_muscular, duracao, distancia):
-        super().__init__(nome, grupo_muscular, duracao)
+    def __init__(self, nome, grupo_muscular, duracao, distancia, codigo=None):
+        super().__init__(nome, grupo_muscular, duracao, codigo=codigo)
         self.distancia = distancia  # distância em km
 
     @classmethod
@@ -163,6 +225,12 @@ class Corrida(Aerobico):
             + f" | Distância: {self.distancia:.1f} km | Pace: {self.ritmo_medio:.2f} min/km"
         )
 
+    def para_linha(self):
+        return (
+            f"CORRIDA;{self.codigo};{self.nome};{self.grupo_muscular};"
+            f"{self.duracao};{self.distancia}"
+        )
+
     def evoluir(self):
         self.distancia += 0.5
         return f"Evolução em {self.nome}: distância aumentada para {self.distancia:.1f} km."
@@ -172,8 +240,8 @@ class Corrida(Aerobico):
 
 
 class Natacao(Aerobico):
-    def __init__(self, nome, grupo_muscular, duracao, piscinas):
-        super().__init__(nome, grupo_muscular, duracao)
+    def __init__(self, nome, grupo_muscular, duracao, piscinas, codigo=None):
+        super().__init__(nome, grupo_muscular, duracao, codigo=codigo)
         self.piscinas = piscinas
 
     @property
@@ -192,6 +260,12 @@ class Natacao(Aerobico):
     def descrever(self):
         return super().descrever() + f" | Piscinas: {self.piscinas}"
 
+    def para_linha(self):
+        return (
+            f"NATACAO;{self.codigo};{self.nome};{self.grupo_muscular};"
+            f"{self.duracao};{self.piscinas}"
+        )
+
     def evoluir(self):
         self.piscinas += 2
         return f"Evolução em {self.nome}: meta aumentada para {self.piscinas} piscinas."
@@ -200,8 +274,8 @@ class Natacao(Aerobico):
 class Musculacao(Exercicio, Progressivo):
     CARGA_MAXIMA_SEGURANCA = 300.0  # Constante de classe (kg)
 
-    def __init__(self, nome, grupo_muscular, series, repeticoes, carga):
-        super().__init__(nome, grupo_muscular)
+    def __init__(self, nome, grupo_muscular, series, repeticoes, carga, codigo=None):
+        super().__init__(nome, grupo_muscular, codigo=codigo)
         self.series = series
         self.repeticoes = repeticoes
         self.carga = carga
@@ -253,6 +327,12 @@ class Musculacao(Exercicio, Progressivo):
             f" (Volume: {self.volume_total:.1f} kg)"
         )
 
+    def para_linha(self):
+        return (
+            f"MUSCULACAO;{self.codigo};{self.nome};{self.grupo_muscular};"
+            f"{self.series};{self.repeticoes};{self.carga}"
+        )
+
     def evoluir(self):
         nova_carga = self.carga + 2.0
         if nova_carga > Musculacao.CARGA_MAXIMA_SEGURANCA:
@@ -265,8 +345,8 @@ class Musculacao(Exercicio, Progressivo):
 
 
 class Alongamento(Exercicio):
-    def __init__(self, nome, grupo_muscular, duracao_segundos):
-        super().__init__(nome, grupo_muscular)
+    def __init__(self, nome, grupo_muscular, duracao_segundos, codigo=None):
+        super().__init__(nome, grupo_muscular, codigo=codigo)
         self.duracao_segundos = duracao_segundos
 
     @property
@@ -287,6 +367,12 @@ class Alongamento(Exercicio):
         return (
             f"Exercício: {self.nome} | Grupo muscular: {self.grupo_muscular}"
             f" | Tempo: {self.duracao_segundos}s"
+        )
+
+    def para_linha(self):
+        return (
+            f"ALONGAMENTO;{self.codigo};{self.nome};{self.grupo_muscular};"
+            f"{self.duracao_segundos}"
         )
 
     def __str__(self):
