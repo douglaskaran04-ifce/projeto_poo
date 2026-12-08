@@ -1,0 +1,5 @@
+CORRIDA;EX-001;Corrida na Esteira;Pernas / Cardio;30;5.0
+CORRIDA;EX-002;Corrida de Rua;Pernas / Cardio;40;8.0
+NATACAO;EX-003;Nado Crawl;Corpo Inteiro;45;20
+MUSCULACAO;EX-004;Supino Reto;Peitoral;4;12;40.0
+ALONGAMENTO;EX-005;Alongamento Posterior;Isquiotibiais e Lombar;120

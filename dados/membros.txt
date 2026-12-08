@@ -1,0 +1,2 @@
+MEM-001;Ana Silva;75.0;1.72
+MEM-002;Carlos Lima;82.0;1.78

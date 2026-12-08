@@ -183,3 +183,326 @@ Ao executar, o programa inicializa a ficha padrão com 5 exercícios (cobrindo `
 | Douglas Karan | Criação do módulo `erros.py` com a hierarquia de exceções (`AcademiaError` e filhas), implementação das funções de leitura segura (`ler_inteiro` e `ler_float`) e refatoração do menu interativo em `main.py`. |
 | Carlos Jefferson | Integração das exceções em `Exercicio`, `Aerobico` (`iniciar`/`parar` com `CronometroError`) e `Corrida.de_texto()` (`TextoTreinoInvalidoError`), além da atualização do diagrama UML em `docs/diagrama.md`. |
 | Fernando Carvalho | Integração de `CargaInvalidaError` em `Musculacao` (setter `carga` e método `evoluir()`), execução dos testes de erro no terminal e documentação da Parte 4 no `README.md`. |
+
+---
+
+# Parte 5: Integração, Persistência em Arquivos e Versão Final
+
+Nesta etapa final, o projeto foi ajustado integralmente aos direcionamentos do **Projeto Final de POO (Tema 5: Academia)**, integrando classes de apoio, persistência em arquivos de texto, novas exceções de domínio, organização modular de pastas e menu completo no terminal.
+
+## 1. Estrutura do Repositório
+
+```text
+projeto_poo/
+├── main.py                  # Menu interativo no terminal (10 opções + sair)
+├── README.md                # Documentação consolidada das Partes 1 a 5 + diagrama final
+├── testes_protecao.py       # Testes manuais de encapsulamento (Parte 3)
+├── docs/
+│   └── diagrama.md          # Diagrama UML editável em Mermaid
+├── modelos/
+│   ├── interfaces.py        # Interfaces Cronometravel e Progressivo (ABC)
+│   ├── academia.py          # Hierarquia Exercicio -> Aerobico (Corrida, Natacao), Musculacao, Alongamento
+│   ├── membro.py            # Entidade Membro (IMC somente leitura e classificar_imc)
+│   ├── treino.py            # Classe de registro Treino (membro, dia da semana, exercícios)
+│   └── gerenciador.py       # Classe gerenciadora Academia (regras, MAX_EXERCICIOS_POR_TREINO e arquivos)
+├── excecoes/
+│   ├── __init__.py
+│   └── erros.py             # Hierarquia AcademiaError e 8 exceções específicas
+└── dados/
+    ├── membros.txt          # Persistência de membros (carregado ao iniciar, salvo ao sair)
+    ├── exercicios.txt       # Persistência do catálogo de exercícios
+    └── treinos.txt          # Persistência dos treinos montados por membro/dia
+```
+
+## 2. Classes de Apoio e Regras de Negócio
+
+- **`Membro` (`modelos/membro.py`):** encapsula `matricula` (somente leitura gerada por `Membro.total_membros`), `nome`, `peso` (`> 0`, levantando `PesoInvalidoError`) e `altura` (`0.01 m` a `3.00 m`). Possui a propriedade somente leitura `imc`, o método estático `Membro.classificar_imc(imc)` e serialização `de_linha()` / `para_linha()`.
+- **`Treino` (`modelos/treino.py`):** classe de registro que vincula um `Membro`, um `dia_semana` e uma lista protegida de `Exercicio`. Valida o limite de exercícios levantando `TreinoCheioError` e executa o cálculo polimórfico de gasto calórico (`executar()` e `calcular_calorias()`).
+- **`Academia` (`modelos/gerenciador.py`):** classe gerenciadora com constante de classe `MAX_EXERCICIOS_POR_TREINO = 6`. Centraliza cadastros, buscas (`MembroNaoEncontradoError`, `ExercicioNaoEncontradoError`), verificação de compatibilidade de interfaces (`ExercicioIncompativelError`), ficha do membro com IMC, relatório semanal de calorias e persistência em arquivos.
+- **Separação de responsabilidades:** nenhuma classe em `modelos/` ou `excecoes/` utiliza `print()` ou `input()`. Toda interação com o usuário ocorre exclusivamente em `main.py`.
+
+## 3. Persistência em Arquivos (`dados/*.txt`)
+
+Os dados das três entidades (`Membro`, `Exercicio` e `Treino`) são gravados e carregados usando `with open(..., encoding="utf-8")`:
+
+- **`dados/membros.txt`:** `matricula;nome;peso;altura`
+- **`dados/exercicios.txt`:** `TIPO;codigo;nome;grupo_muscular;...` (reconstruído polimorficamente por `@classmethod Exercicio.de_linha(linha)`)
+- **`dados/treinos.txt`:** `matricula;dia_semana;EX-001,EX-004,...`
+
+Na primeira execução (quando `dados/` ou os arquivos ainda não existem), `Academia.carregar_dados()` trata `FileNotFoundError`, avisa o usuário no terminal e carrega dados iniciais padrão sem interromper o programa.
+
+## 4. Exceções Adicionadas na Integração (`excecoes/erros.py`)
+
+| Exceção | Herda de | Dados que carrega | Regra de domínio |
+|---|---|---|---|
+| `TreinoCheioError` | `AcademiaError` | `dia_semana`, `limite` | Impede exceder `Academia.MAX_EXERCICIOS_POR_TREINO` (6) em um treino. |
+| `MembroNaoEncontradoError` | `AcademiaError` | `matricula` | Sinaliza busca por matrícula de membro inexistente. |
+| `ExercicioNaoEncontradoError` | `AcademiaError` | `codigo` | Sinaliza busca por código de exercício inexistente. |
+| `ExercicioIncompativelError` | `AcademiaError` | `exercicio`, `requisito` | Impede evoluir exercício não `Progressivo`, cronometrar não `Cronometravel` ou alterar carga de exercício que não é `Musculacao`. |
+
+## 5. Como Executar a Versão Final
+
+```bash
+cd projeto_poo
+python3 main.py
+```
+
+O menu principal oferece **10 opções além de sair (`0`)**:
+1. Cadastrar membro
+2. Cadastrar exercício (Corrida, Corrida por texto, Natação, Musculação ou Alongamento)
+3. Montar treino (adicionar exercício a um dia da semana)
+4. Executar treino (cálculo polimórfico do gasto calórico)
+5. Evoluir exercício (`Progressivo`) ou alterar carga (`Musculacao`)
+6. Controlar cronômetro (`Cronometravel`)
+7. Ver ficha do membro (com IMC e classificação)
+8. Relatório de calorias da semana
+9. Listar catálogo completo e demonstrar POO (Partes 1 a 4)
+10. Salvar dados em arquivo (`dados/*.txt`)
+0. Salvar e sair
+
+## 6. Diagrama de Classes Completo
+
+Arquivo editável em [docs/diagrama.md](docs/diagrama.md):
+
+```mermaid
+classDiagram
+    class Exception
+
+    class AcademiaError {
+        <<exception>>
+    }
+
+    class CargaInvalidaError {
+        <<exception>>
+        +float valor
+        +float maximo
+    }
+
+    class PesoInvalidoError {
+        <<exception>>
+        +float peso
+    }
+
+    class CronometroError {
+        <<exception>>
+        +str exercicio
+        +str estado
+    }
+
+    class TextoTreinoInvalidoError {
+        <<exception>>
+        +str texto
+    }
+
+    class TreinoCheioError {
+        <<exception>>
+        +str dia_semana
+        +int limite
+    }
+
+    class MembroNaoEncontradoError {
+        <<exception>>
+        +str matricula
+    }
+
+    class ExercicioNaoEncontradoError {
+        <<exception>>
+        +str codigo
+    }
+
+    class ExercicioIncompativelError {
+        <<exception>>
+        +str exercicio
+        +str requisito
+    }
+
+    class Exercicio {
+        <<abstract>>
+        +int total_exercicios$
+        -str __codigo
+        -str __nome
+        -str __grupo_muscular
+        +str codigo
+        +str nome
+        +str grupo_muscular
+        +texto_valido(texto)$ bool
+        +de_linha(linha)$ Exercicio
+        -__gerar_codigo() str
+        #_validar_peso(peso)
+        +calcular_calorias(peso)* float
+        +descrever()* str
+        +para_linha()* str
+        +__str__() str
+    }
+
+    class Cronometravel {
+        <<interface>>
+        +iniciar() str
+        +parar() str
+        +tempo_decorrido() str
+    }
+
+    class Progressivo {
+        <<interface>>
+        +evoluir() str
+    }
+
+    class Aerobico {
+        #int _duracao
+        -bool __em_andamento
+        +int duracao
+        +bool em_andamento
+        +calcular_calorias(peso) float
+        +descrever() str
+        +para_linha() str
+        +iniciar() str
+        +parar() str
+        +tempo_decorrido() str
+        +evoluir() str
+        +__str__() str
+    }
+
+    class Corrida {
+        -float __distancia
+        +float distancia
+        +float ritmo_medio
+        +de_texto(texto)$ Corrida
+        +calcular_calorias(peso) float
+        +descrever() str
+        +para_linha() str
+        +evoluir() str
+        +__str__() str
+    }
+
+    class Natacao {
+        -int __piscinas
+        +int piscinas
+        +calcular_calorias(peso) float
+        +descrever() str
+        +para_linha() str
+        +evoluir() str
+    }
+
+    class Musculacao {
+        +float CARGA_MAXIMA_SEGURANCA$
+        -int __series
+        -int __repeticoes
+        -float __carga
+        +int series
+        +int repeticoes
+        +float carga
+        +float volume_total
+        +calcular_calorias(peso) float
+        +descrever() str
+        +para_linha() str
+        +evoluir() str
+        +__str__() str
+    }
+
+    class Alongamento {
+        -int __duracao_segundos
+        +int duracao_segundos
+        +calcular_calorias(peso) float
+        +descrever() str
+        +para_linha() str
+        +__str__() str
+    }
+
+    class Membro {
+        +int total_membros$
+        -str __matricula
+        -str __nome
+        -float __peso
+        -float __altura
+        +str matricula
+        +str nome
+        +float peso
+        +float altura
+        +float imc
+        +classificar_imc(imc)$ str
+        +de_linha(linha)$ Membro
+        -__gerar_matricula() str
+        +para_linha() str
+        +descrever() str
+        +__str__() str
+    }
+
+    class Treino {
+        -Membro __membro
+        -str __dia_semana
+        -list __exercicios
+        +Membro membro
+        +str dia_semana
+        +list exercicios
+        +adicionar_exercicio(exercicio, limite)
+        +executar() tuple
+        +calcular_calorias() float
+        +para_linha() str
+        +descrever() str
+        +__str__() str
+    }
+
+    class Academia {
+        +int MAX_EXERCICIOS_POR_TREINO$
+        -str __nome
+        -list __membros
+        -list __exercicios
+        -list __treinos
+        +str nome
+        +list membros
+        +list exercicios
+        +list treinos
+        +cadastrar_membro(nome, peso, altura) Membro
+        +buscar_membro(matricula) Membro
+        +cadastrar_exercicio(exercicio) Exercicio
+        +cadastrar_corrida_texto(texto) Corrida
+        +buscar_exercicio(codigo) Exercicio
+        +adicionar_exercicio_ao_treino(matricula, dia_semana, codigo) tuple
+        +executar_treino(matricula, dia_semana) tuple
+        +evoluir_exercicio(codigo) tuple
+        +alterar_carga(codigo, nova_carga) Musculacao
+        +controlar_cronometro(codigo, acao) tuple
+        +ficha_membro(matricula) dict
+        +relatorio_calorias_semana(matricula) tuple
+        +salvar_dados(diretorio) dict
+        +carregar_dados(diretorio) dict
+    }
+
+    Exception <|-- AcademiaError
+    AcademiaError <|-- CargaInvalidaError
+    AcademiaError <|-- PesoInvalidoError
+    AcademiaError <|-- CronometroError
+    AcademiaError <|-- TextoTreinoInvalidoError
+    AcademiaError <|-- TreinoCheioError
+    AcademiaError <|-- MembroNaoEncontradoError
+    AcademiaError <|-- ExercicioNaoEncontradoError
+    AcademiaError <|-- ExercicioIncompativelError
+
+    Exercicio <|-- Aerobico
+    Exercicio <|-- Musculacao
+    Exercicio <|-- Alongamento
+    Aerobico <|-- Corrida
+    Aerobico <|-- Natacao
+
+    Cronometravel <|.. Aerobico
+    Progressivo <|.. Aerobico
+    Progressivo <|.. Musculacao
+
+    Academia o-- Membro
+    Academia o-- Exercicio
+    Academia o-- Treino
+    Treino --> Membro
+    Treino o-- Exercicio
+
+    Exercicio ..> PesoInvalidoError : raises
+    Exercicio ..> TextoTreinoInvalidoError : raises
+    Aerobico ..> CronometroError : raises
+    Corrida ..> TextoTreinoInvalidoError : raises
+    Musculacao ..> CargaInvalidaError : raises
+    Membro ..> PesoInvalidoError : raises
+    Membro ..> TextoTreinoInvalidoError : raises
+    Treino ..> TreinoCheioError : raises
+    Academia ..> MembroNaoEncontradoError : raises
+    Academia ..> ExercicioNaoEncontradoError : raises
+    Academia ..> ExercicioIncompativelError : raises
+```
