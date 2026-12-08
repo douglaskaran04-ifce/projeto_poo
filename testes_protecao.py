@@ -9,7 +9,7 @@ corrida = Corrida("Corrida Leve", "Pernas", 30, 5.0)
 #supino.carga = -15.0
 
 # Tentativa 2: Tentar escrever em propriedade somente leitura (AttributeError)
-supino.codigo = "EX-999"
+#supino.codigo = "EX-999"
 
 # Tentativa 3: Tentar acessar diretamente um atributo privado (AttributeError)
 #print(corrida.__distancia)
